@@ -1,0 +1,31 @@
+# CineLog 本機開發用的 PostgreSQL
+
+services:
+  db:
+    # 固定在主版本 18，避免 latest 換到新主版本時資料目錄格式不相容
+    image: postgres:18
+    container_name: cinelog-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cinelog
+      POSTGRES_PASSWORD: cinelog_dev_password
+      POSTGRES_DB: cinelog
+    ports:
+      - "5432:5432"
+    volumes:
+      # PostgreSQL 18 起資料目錄改到 /var/lib/postgresql/18/docker，
+      # 官方要求 volume 掛在 /var/lib/postgresql（17 以前才是 /var/lib/postgresql/data）
+      - cinelog-db-data:/var/lib/postgresql
+    # 容器預設的共享記憶體只有 64MB，查詢較大時可能出現 No space left on device
+    shm_size: 128mb
+    healthcheck:
+      # pg_isready 確認資料庫已經可以接受連線，而不只是容器在執行
+      test: ["CMD-SHELL", "pg_isready -U cinelog -d cinelog"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  # 具名 volume：容器刪除後資料仍保留；docker compose down -v 才會連資料一起刪掉
+  cinelog-db-data:

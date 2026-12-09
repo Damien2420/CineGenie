@@ -1,0 +1,101 @@
+// CineLog 資料庫 schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  // 連線字串在 prisma7.config.ts 設定（Prisma 7 起不寫在這裡）
+}
+
+/// 使用者：骨架階段建立，登入相關欄位與 Account 關聯待實作登入時補上
+/// id 使用 UUID v7，所有指向 User 的外鍵也必須是 @db.Uuid
+model User {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  watchLogs      WatchLog[]
+  watchlistItems WatchlistItem[]
+  movieLists     MovieList[]
+}
+
+/// 電影快取：只存列表顯示與排序需要的欄位，詳細資料即時向 TMDB 查詢
+model Movie {
+  id            Int       @id @default(autoincrement())
+  tmdbId        Int       @unique
+  title         String
+  originalTitle String
+  posterPath    String?
+  releaseDate   DateTime? @db.Date
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  watchLogs      WatchLog[]
+  watchlistItems WatchlistItem[]
+  listItems      MovieListItem[]
+}
+
+/// 觀影紀錄：每位使用者對每部電影只有一筆，可修改
+model WatchLog {
+  id        Int      @id @default(autoincrement())
+  userId    String   @db.Uuid
+  movieId   Int
+  watchedAt DateTime @db.Date
+  rating    Int // 0～10，前端顯示為 0～5 顆星
+  review    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id])
+
+  @@unique([userId, movieId])
+  @@index([userId, watchedAt])
+  @@index([userId, rating])
+}
+
+/// 想看清單
+model WatchlistItem {
+  userId    String   @db.Uuid
+  movieId   Int
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id])
+
+  @@id([userId, movieId])
+}
+
+/// 使用者自建片單
+model MovieList {
+  id          Int      @id @default(autoincrement())
+  userId      String   @db.Uuid
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items MovieListItem[]
+
+  @@unique([userId, name])
+}
+
+/// 片單中的電影
+model MovieListItem {
+  listId  Int
+  movieId Int
+  addedAt DateTime @default(now())
+
+  list  MovieList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  movie Movie     @relation(fields: [movieId], references: [id])
+
+  @@id([listId, movieId])
+}

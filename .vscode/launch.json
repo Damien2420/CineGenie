@@ -1,0 +1,40 @@
+{
+  // VS Code 啟動與除錯設定，內容依 Next.js 16.5 官方文件 guides/debugging.md
+  // 使用方式：Ctrl+Shift+D 開啟「執行與偵錯」面板，選擇設定後按 F5
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // 在 VS Code 內建終端機執行 npm run dev，並開啟 Node.js 除錯
+      // 可在 Server Component、Server Action、prisma 查詢等伺服器端程式碼下中斷點
+      "name": "Next.js: debug server-side",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev -- --inspect"
+    },
+    {
+      // 開一個由 VS Code 控制的 Chrome 連到開發伺服器，用來對 Client Component 下中斷點
+      // 需要先用上面的設定或終端機把 dev server 啟動
+      "name": "Next.js: debug client-side",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3000"
+    },
+    {
+      // 同時除錯伺服器端與瀏覽器端：啟動 dev server，等伺服器就緒後自動開瀏覽器
+      "name": "Next.js: debug full stack",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/node_modules/next/dist/bin/next",
+      "runtimeArgs": ["--inspect"],
+      "skipFiles": ["<node_internals>/**"],
+      "serverReadyAction": {
+        // debugWithEdge 會開 Edge；想用 Chrome 改成 debugWithChrome
+        "action": "debugWithEdge",
+        "killOnServerStop": true,
+        "pattern": "- Local:.+(https?://.+)",
+        "uriFormat": "%s",
+        "webRoot": "${workspaceFolder}"
+      }
+    }
+  ]
+}
