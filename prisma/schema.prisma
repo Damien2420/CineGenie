@@ -1,4 +1,4 @@
-// CineLog 資料庫 schema
+// CineGenie 資料庫 schema
 
 generator client {
   provider = "prisma-client"

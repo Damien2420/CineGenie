@@ -1,4 +1,4 @@
-# CineLog
+# CineGenie
 
 個人電影紀錄網站：搜尋電影、記錄看過的電影與評分、管理「想看」清單、建立自己的片單。
 
@@ -61,7 +61,7 @@ npx prisma generate
 npm run db:seed
 ```
 
-會建立一位測試使用者 `dev@cinelog.test`，可重複執行。
+會建立一位測試使用者 `dev@cinegenie.test`，可重複執行。
 
 ### 6. 啟動開發伺服器
 

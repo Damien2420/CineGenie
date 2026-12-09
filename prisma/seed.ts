@@ -6,7 +6,7 @@ import { prisma } from "../src/lib/prisma";
 /** 開發用測試使用者，接上登入之前所有功能都以這位使用者開發 */
 const DEV_USER = {
   name: "開發測試使用者",
-  email: "dev@cinelog.test",
+  email: "dev@cinegenie.test",
 };
 
 /**
