@@ -1,4 +1,5 @@
 # CineGenie 本機開發用的 PostgreSQL
+name: cinegenie
 
 services:
   db:
