@@ -1,0 +1,52 @@
+# CI：推送到 main / develop，或對它們開 PR 時，依序檢查 lint、型別、測試與建置
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+# 同一個分支或 PR 有新的推送時，取消還在跑的舊工作，只檢查最新的版本
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# 只需要讀取程式碼，不給寫入權限
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, type check, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 取出程式碼
+        uses: actions/checkout@v7
+
+      - name: 安裝 Node.js 並快取 npm 套件
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 安裝套件
+        run: npm ci
+
+      # Prisma Client 產生在 src/generated/prisma，已被 .gitignore 排除，CI 要自己產生
+      - name: 產生 Prisma Client
+        run: npx prisma generate
+
+      - name: Lint
+        run: npm run lint
+
+      # PageProps 等路由型別由 Next 產生，型別檢查前要先跑 typegen
+      - name: 型別檢查
+        run: npx next typegen && npx tsc --noEmit
+
+      - name: 測試
+        run: npm test
+
+      - name: 建置
+        run: npm run build
