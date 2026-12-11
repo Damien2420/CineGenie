@@ -3,6 +3,12 @@ import * as z from "zod";
 /** TMDB API v3 的根網址 */
 const TMDB_API_BASE_URL = "https://api.themoviedb.org/3";
 
+/** TMDB 圖片 CDN 的根網址，後面接尺寸與海報路徑 */
+const TMDB_POSTER_IMAGE_URL_PREFIX = "https://image.tmdb.org/t/p/";
+
+/** 海報尺寸：w185 寬 185px，適合搜尋結果列表的縮圖 */
+const TMDB_POSTER_IMAGE_SIZE = "w185";
+
 /** 呼叫 TMDB 的逾時時間（毫秒），超過就中止請求，避免頁面一直卡住 */
 const TMDB_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -80,4 +86,16 @@ export async function searchMovies(query: string): Promise<TmdbMovie[]> {
 
   const responseBody = searchMovieResponseSchema.parse(await response.json());
   return responseBody.results;
+}
+
+/**
+ * 把 TMDB 的海報路徑組成可直接顯示的圖片網址
+ * @param posterPath TMDB 回傳的海報路徑（例如 `/abc.jpg`），電影沒有海報時為 null
+ * @returns 圖片 CDN 的完整網址；沒有海報時回傳 null，由呼叫端顯示佔位圖
+ */
+export function getPosterUrl(posterPath: string | null): string | null {
+  if (posterPath === null) {
+    return null;
+  }
+  return `${TMDB_POSTER_IMAGE_URL_PREFIX}${TMDB_POSTER_IMAGE_SIZE}${posterPath}`;
 }
