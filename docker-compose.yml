@@ -1,4 +1,4 @@
-# CineGenie 本機開發用的 PostgreSQL
+# CineGenie 本機開發用的服務：PostgreSQL（主要資料）、Redis（refresh token）
 name: cinegenie
 
 services:
@@ -27,6 +27,27 @@ services:
       retries: 10
       start_period: 10s
 
+  redis:
+    # 固定在主版本 8，理由同 postgres
+    image: redis:8-alpine
+    container_name: cinegenie-redis
+    restart: unless-stopped
+    # 開啟 AOF：每個寫入指令都追加到檔案（預設每秒寫入磁碟一次），當機或被強制終止時最多只遺失約 1 秒的資料
+    # （預設只有 RDB 定期快照：正常關閉時會再存一次，但當機時最後一次快照之後的 refresh token 會遺失，使用者會被登出）
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - cinegenie-redis-data:/data
+    healthcheck:
+      # 回應 PONG 才代表已經可以接受指令
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
 volumes:
   # 具名 volume：容器刪除後資料仍保留；docker compose down -v 才會連資料一起刪掉
   cinegenie-db-data:
+  cinegenie-redis-data:
