@@ -21,6 +21,18 @@ jobs:
     name: Lint, type check, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # 整合測試用的 Redis：GitHub 在工作開始前啟動容器，對應到 runner 的 localhost:6379
+    services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        # 等 Redis 可以回應 PING 才開始執行步驟
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: 取出程式碼
         uses: actions/checkout@v7
@@ -47,6 +59,9 @@ jobs:
 
       - name: 測試
         run: npm test
+
+      - name: 整合測試
+        run: npm run test:integration
 
       - name: 建置
         run: npm run build
