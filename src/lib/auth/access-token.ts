@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, errors, jwtVerify } from "jose";
 
 /** access token 的簽章演算法：HS256 = HMAC + SHA-256，簽發與驗證共用同一把密鑰 */
 const ACCESS_TOKEN_ALGORITHM = "HS256";
@@ -41,19 +41,26 @@ export async function signAccessToken(userId: string): Promise<string> {
 /**
  * 驗證 access token 的簽章與效期
  * @param token 從 cookie 取得的 JWT 字串
- * @returns 驗證通過時回傳使用者 id；簽章不符、過期、格式錯誤時回傳 null
- * @throws {Error} 缺少 JWT_SECRET（設定錯誤要讓它爆出來，不能當成「沒登入」靜默帶過）
+ * @returns 驗證通過時回傳使用者 id；token 無效（簽章不符、過期、格式錯誤等）時回傳 null
+ * @throws {Error} 缺少 JWT_SECRET，或發生 jose 以外的非預期錯誤（代表程式或設定有誤，要讓它爆出來，不能當成「沒登入」靜默帶過）
  */
 export async function verifyAccessToken(token: string): Promise<string | null> {
   // 先在 try 外取得密鑰，設定錯誤才不會被下面的 catch 吞掉
   const secretKey = getSecretKey();
 
   try {
-    // 明確限定演算法，避免攻擊者把 header 改成其他演算法（例如 none）繞過驗證
+    // 只接受自己簽發用的 HS256
     const { payload } = await jwtVerify(token, secretKey, { algorithms: [ACCESS_TOKEN_ALGORITHM] });
     return typeof payload.sub === "string" ? payload.sub : null;
-  } catch {
-    // jose 驗證失敗會丟出各種錯誤（簽章不符、過期、格式錯誤），對呼叫端來說都是「這個 token 無效」
+  } catch (error) {
+    // jose 的錯誤都繼承 JOSEError，代表「這個 token 無效」；其他錯誤（例如 TypeError）代表程式或設定有問題，往上拋才看得到
+    if (!(error instanceof errors.JOSEError)) {
+      throw error;
+    }
+    // 過期每 15 分鐘就會發生，不記錄；其他失敗可能是竄改或亂送，只記錯誤代碼，不記 token 原文以免外洩
+    if (!(error instanceof errors.JWTExpired)) {
+      console.warn("access token 驗證失敗", error.code);
+    }
     return null;
   }
 }
