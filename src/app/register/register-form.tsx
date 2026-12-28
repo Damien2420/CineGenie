@@ -13,6 +13,11 @@ export function RegisterForm() {
 
   return (
     <form action={formAction} className="mt-6 flex flex-col gap-4">
+      {state?.formError && (
+        <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {state.formError}
+        </p>
+      )}
       <TextField
         label="名稱"
         name="name"
