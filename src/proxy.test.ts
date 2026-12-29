@@ -107,4 +107,18 @@ describe("proxy", () => {
 
     expect(response.cookies.getAll()).toEqual([]);
   });
+
+  it("Redis 故障、無法換發時，讓請求繼續走到頁面，而且不更動 cookie", async () => {
+    const redisError = new Error("等待 Redis 連線逾時");
+    vi.mocked(rotateRefreshToken).mockRejectedValueOnce(redisError);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await proxy(createRequest({ [REFRESH_TOKEN_COOKIE]: "valid-refresh" }));
+
+    // x-middleware-next 是 NextResponse.next() 的標記，代表繼續渲染頁面
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.cookies.getAll()).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledWith("無法換發 token", redisError);
+    errorSpy.mockRestore();
+  });
 });

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_TOKEN_TTL_SECONDS, signAccessToken, verifyAccessToken } from "@/lib/auth/access-token";
-import { REFRESH_TOKEN_TTL_SECONDS, rotateRefreshToken } from "@/lib/auth/refresh-token-store";
+import { REFRESH_TOKEN_TTL_SECONDS, rotateRefreshToken, type RotationResult } from "@/lib/auth/refresh-token-store";
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, buildTokenCookieOptions } from "@/lib/auth/session";
 
 /**
@@ -21,7 +21,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next();
   }
 
-  const rotation = await rotateRefreshToken(refreshToken);
+  let rotation: RotationResult;
+  try {
+    rotation = await rotateRefreshToken(refreshToken);
+  } catch (error) {
+    // Redis 故障：不換發也不動 cookie，讓請求繼續走到頁面
+    // 頁面會把過期的 access token 當成未登入；cookie 還在，Redis 恢復後就能換發，不用重新登入
+    console.error("無法換發 token", error);
+    return NextResponse.next();
+  }
 
   if (rotation.status === "reused") {
     // 刪掉 cookies：revoked 標記還在，留著 cookie 的話，之後每個請求都會再撤銷一次該使用者的所有登入

@@ -12,9 +12,6 @@ const LOGIN_LIMIT_PER_IP = 30;
 /** 時間範圍內，同一個 IP 最多嘗試註冊幾次 */
 const REGISTRATION_LIMIT_PER_IP = 10;
 
-/** 等待 Redis 的時間上限（毫秒）；第一次連線連不上，或指令送出後沒有回應時，client 會一直等待，不設上限的話頁面會卡住 */
-const REDIS_TIMEOUT_MILLISECONDS = 2000;
-
 /** Redis key 命名集中在這裡，避免各處手寫字串打錯 */
 const attemptKeys = {
   loginEmail: (email: string) => `login-attempts:email:${email}`,
@@ -50,24 +47,16 @@ async function incrementWithinLimit(key: string, limit: number): Promise<boolean
 }
 
 /**
- * 執行次數檢查，把 Redis 錯誤與逾時轉成 unavailable
+ * 執行次數檢查，把 Redis 錯誤與逾時（見 redis.ts）轉成 unavailable
  * @param checkLimits 實際的檢查，沒超過上限時回傳 true
  * @returns 檢查結果，見 AttemptResult
  */
 async function runCheck(checkLimits: () => Promise<boolean>): Promise<AttemptResult> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error("等待 Redis 逾時")), REDIS_TIMEOUT_MILLISECONDS);
-  });
-
   try {
-    // race：兩個 Promise 誰先有結果就用誰的
-    return (await Promise.race([checkLimits(), timeout])) ? "allowed" : "limited";
+    return (await checkLimits()) ? "allowed" : "limited";
   } catch (error) {
     console.error("無法檢查嘗試次數", error);
     return "unavailable";
-  } finally {
-    clearTimeout(timer);
   }
 }
 

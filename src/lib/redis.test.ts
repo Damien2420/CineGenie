@@ -26,6 +26,7 @@ describe("getRedisClient", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     createClientMock.mockReset();
     // 清掉模組存在 globalThis 的快取，讓每個測試都從「還沒連線」開始
@@ -51,6 +52,25 @@ describe("getRedisClient", () => {
     await expect(getRedisClient()).rejects.toThrow("ECONNREFUSED");
     await expect(getRedisClient()).resolves.toBe(workingClient);
     expect(createClientMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("一直連不上時，2 秒後放棄等待；之後連上了，繼續用同一條連線", async () => {
+    vi.useFakeTimers();
+    let finishConnecting = () => {};
+    const slowClient = {
+      on: vi.fn(),
+      connect: vi.fn(() => new Promise<void>((resolve) => (finishConnecting = resolve))),
+    };
+    createClientMock.mockReturnValue(slowClient);
+
+    // 先掛上斷言再推進時間，否則 Promise 失敗時沒有人接住，會變成未處理的錯誤
+    const assertion = expect(getRedisClient()).rejects.toThrow("等待 Redis 連線逾時");
+    await vi.advanceTimersByTimeAsync(2000);
+    await assertion;
+
+    finishConnecting();
+    await expect(getRedisClient()).resolves.toBe(slowClient);
+    expect(createClientMock).toHaveBeenCalledTimes(1);
   });
 
   it("沒有設定 REDIS_URL 時拋出錯誤", async () => {
