@@ -4,7 +4,7 @@
 
 ## 技術棧
 
-Next.js 16（App Router）、TypeScript、Tailwind CSS 4、Prisma 7、PostgreSQL 18（本機 Docker）、Zod、Vitest。
+Next.js 16（App Router）、TypeScript、Tailwind CSS 4、Prisma 7、PostgreSQL 18 與 Redis 8（本機 Docker）、Zod、Vitest。
 
 ## 需要先安裝
 
@@ -32,9 +32,19 @@ cp .env.example .env
 
 Windows PowerShell 使用 `Copy-Item .env.example .env`。
 
-目前只需要 `DATABASE_URL`，範本裡的值已對應 `docker-compose.yml` 的本機帳號，不用修改。其他變數是後續功能使用，先保持註解。
+| 變數 | 要做什麼 |
+|------|----------|
+| `DATABASE_URL`、`REDIS_URL` | 範本裡的值已對應 `docker-compose.yml`，不用修改 |
+| `JWT_SECRET` | 登入用的密鑰，用下面的指令產生後填入 |
+| `TMDB_API_READ_ACCESS_TOKEN` | 搜尋電影用，到 TMDB 帳號設定頁取得 API Read Access Token 後填入 |
 
-### 3. 啟動資料庫
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+其他變數是後續功能使用，先保持註解。
+
+### 3. 啟動資料庫與 Redis
 
 先開啟 Docker Desktop，再執行：
 
@@ -43,7 +53,7 @@ npm run db:up
 docker compose ps
 ```
 
-`STATUS` 欄顯示 `(healthy)` 才代表資料庫可以接受連線。
+兩個服務的 `STATUS` 欄都顯示 `(healthy)` 才代表可以接受連線。
 
 ### 4. 建立資料表並產生 Prisma Client
 
@@ -61,7 +71,7 @@ npx prisma generate
 npm run db:seed
 ```
 
-會建立一位測試使用者 `dev@cinegenie.test`，可重複執行。
+會建立一位測試使用者 `dev@cinegenie.test`，可重複執行。這個帳號沒有密碼，不能用來登入；要登入請到 `/register` 註冊。
 
 ### 6. 啟動開發伺服器
 
@@ -78,9 +88,10 @@ npm run dev
 | `npm run dev` | 啟動開發伺服器 |
 | `npm run build` | 建置正式版，同時做型別檢查 |
 | `npm run lint` | ESLint 檢查 |
-| `npm test` | 執行一次所有測試 |
+| `npm test` | 執行一次所有單元測試 |
 | `npm run test:watch` | 監看模式，存檔自動重跑測試 |
-| `npm run db:up` | 啟動 PostgreSQL 容器 |
+| `npm run test:integration` | 執行整合測試，要先啟動 Redis；會清空 Redis 的第 15 號資料庫 |
+| `npm run db:up` | 啟動 PostgreSQL 與 Redis 容器 |
 | `npm run db:migrate -- --name <名稱>` | 修改 `schema.prisma` 後產生並套用 migration，接著 generate |
 | `npm run db:seed` | 寫入測試資料 |
 | `npm run db:studio` | 用瀏覽器查看、編輯資料庫 |
