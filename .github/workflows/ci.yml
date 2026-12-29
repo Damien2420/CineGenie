@@ -63,5 +63,8 @@ jobs:
       - name: 整合測試
         run: npm run test:integration
 
+      # 建置時會載入 prisma.ts，它要求有 DATABASE_URL；所有頁面都是動態渲染，建置時不會真的連線，所以給假的值就好
       - name: 建置
         run: npm run build
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
