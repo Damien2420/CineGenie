@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
@@ -10,5 +10,7 @@ export default defineConfig({
     environment: "node",
     // 測試檔與被測檔放在一起，例如 src/lib/rating.ts 與 src/lib/rating.test.ts
     include: ["src/**/*.test.ts"],
+    // 整合測試要連真的 Redis，不在 npm test（pre-commit 也會跑）執行，改用 npm run test:integration
+    exclude: [...configDefaults.exclude, "src/**/*.integration.test.ts"],
   },
 });
