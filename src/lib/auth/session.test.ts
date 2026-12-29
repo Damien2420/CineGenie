@@ -91,6 +91,20 @@ describe("session", () => {
     expect(cookieValues.has(REFRESH_TOKEN_COOKIE)).toBe(false);
   });
 
+  it("Redis 故障、無法撤銷時，endSession 仍然刪除兩個 cookie", async () => {
+    const redisError = new Error("等待 Redis 連線逾時");
+    vi.mocked(revokeRefreshToken).mockRejectedValueOnce(redisError);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    cookieValues.set(ACCESS_TOKEN_COOKIE, "some-access-token");
+    cookieValues.set(REFRESH_TOKEN_COOKIE, "some-refresh-token");
+
+    await endSession();
+
+    expect(cookieValues.has(ACCESS_TOKEN_COOKIE)).toBe(false);
+    expect(cookieValues.has(REFRESH_TOKEN_COOKIE)).toBe(false);
+    expect(errorSpy).toHaveBeenCalledWith("登出時無法撤銷 refresh token", redisError);
+  });
+
   it("沒有 refresh token cookie 時，endSession 不呼叫撤銷，cookie 一樣刪除", async () => {
     cookieValues.set(ACCESS_TOKEN_COOKIE, "some-access-token");
 
