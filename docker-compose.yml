@@ -1,4 +1,4 @@
-# CineGenie 本機開發用的服務：PostgreSQL（主要資料）、Redis（refresh token）
+# CineGenie 本機開發用的服務：PostgreSQL（主要資料）、Redis（refresh token 與嘗試次數）
 name: cinegenie
 
 services:

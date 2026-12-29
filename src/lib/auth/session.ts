@@ -3,10 +3,8 @@ import { cache } from "react";
 import { ACCESS_TOKEN_TTL_SECONDS, signAccessToken, verifyAccessToken } from "./access-token";
 import { REFRESH_TOKEN_TTL_SECONDS, issueRefreshToken, revokeRefreshToken } from "./refresh-token-store";
 
-/** 存放 access token 的 cookie 名稱 */
 export const ACCESS_TOKEN_COOKIE = "access_token";
 
-/** 存放 refresh token 的 cookie 名稱 */
 export const REFRESH_TOKEN_COOKIE = "refresh_token";
 
 /**

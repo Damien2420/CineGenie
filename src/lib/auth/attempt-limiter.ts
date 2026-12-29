@@ -12,7 +12,7 @@ const LOGIN_LIMIT_PER_IP = 30;
 /** 時間範圍內，同一個 IP 最多嘗試註冊幾次 */
 const REGISTRATION_LIMIT_PER_IP = 10;
 
-/** 等待 Redis 的時間上限（毫秒）；斷線時指令會一直等到重新連線，不設上限的話頁面會卡住 */
+/** 等待 Redis 的時間上限（毫秒）；第一次連線連不上，或指令送出後沒有回應時，client 會一直等待，不設上限的話頁面會卡住 */
 const REDIS_TIMEOUT_MILLISECONDS = 2000;
 
 /** Redis key 命名集中在這裡，避免各處手寫字串打錯 */
@@ -39,7 +39,7 @@ export type AttemptResult = "allowed" | "limited" | "unavailable";
  */
 async function incrementWithinLimit(key: string, limit: number): Promise<boolean> {
   const client = await getRedisClient();
-  // MULTI：計數與設定效期一起執行，不會只加了次數卻沒有效期，變成永久鎖住
+  // MULTI：計數與設定效期一起執行，不會只加了次數卻沒有效期，讓舊的次數一直留著
   const [attemptCount] = await client
     .multi()
     .incr(key)

@@ -25,7 +25,7 @@ describe("Redis 故障時的嘗試次數限制", () => {
 
   it("Redis 一直沒有回應時，2 秒後放棄等待並回傳 unavailable", async () => {
     vi.useFakeTimers();
-    // 永遠不會完成的 Promise：模擬斷線後一直等待重新連線
+    // 永遠不會完成的 Promise：模擬 Redis 一開始就連不上，client 一直重試
     vi.mocked(getRedisClient).mockReturnValue(new Promise(() => {}));
 
     const attempt = recordRegistrationAttempt("203.0.113.10");

@@ -25,7 +25,7 @@ function getSecretKey(): Uint8Array {
 
 /**
  * 簽發 access token
- * payload 只放使用者 id（sub）
+ * payload 只放使用者 id（sub）與簽發、到期時間；內容沒有加密，不要放個人資料
  * @param userId 使用者 id，寫進標準欄位 sub（subject）
  * @returns 格式為「header.payload.signature」的 JWT 字串
  */
@@ -57,7 +57,7 @@ export async function verifyAccessToken(token: string): Promise<string | null> {
     if (!(error instanceof errors.JOSEError)) {
       throw error;
     }
-    // 過期每 15 分鐘就會發生，不記錄；其他失敗可能是竄改或亂送，只記錯誤代碼，不記 token 原文以免外洩
+    // 過期是正常情況，不記錄；其他失敗可能是竄改或亂送，只記錯誤代碼，不記 token 原文以免外洩
     if (!(error instanceof errors.JWTExpired)) {
       console.warn("access token 驗證失敗", error.code);
     }

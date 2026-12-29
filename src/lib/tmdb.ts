@@ -1,6 +1,5 @@
 import * as z from "zod";
 
-/** TMDB API v3 的根網址 */
 const TMDB_API_BASE_URL = "https://api.themoviedb.org/3";
 
 /** TMDB 圖片 CDN 的根網址，後面接尺寸與海報路徑 */
@@ -14,7 +13,8 @@ const TMDB_REQUEST_TIMEOUT_MS = 10_000;
 
 /**
  * TMDB 搜尋結果中的單筆電影：驗證 TMDB 原始格式（snake_case），
- * 再轉成與 Prisma `Movie` 模型對齊的 camelCase 欄位
+ * 再轉成與 Prisma `Movie` 模型同名的 camelCase 欄位；
+ * releaseDate 仍是 YYYY-MM-DD 字串，寫入資料庫前要先轉成 Date
  */
 const tmdbMovieSchema = z
   .object({
@@ -38,7 +38,7 @@ const searchMovieResponseSchema = z.object({
   results: z.array(tmdbMovieSchema),
 });
 
-/** 轉換後的單筆電影資料，供搜尋頁與新增觀影紀錄使用 */
+/** 轉換後的單筆電影資料 */
 export type TmdbMovie = z.infer<typeof tmdbMovieSchema>;
 
 /**

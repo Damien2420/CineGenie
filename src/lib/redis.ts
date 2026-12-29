@@ -10,7 +10,7 @@ const globalForRedis = globalThis as unknown as {
 /**
  * 建立 Redis 連線並等待連上
  * @returns 已連線的 Redis client
- * @throws 未設定 REDIS_URL，或第一次連線失敗時拋出錯誤
+ * @throws 未設定 REDIS_URL 或網址格式不正確時拋出錯誤；Redis 連不上時不會拋出，client 會一直重試，這個 Promise 會一直等待
  */
 async function createRedisClient(): Promise<RedisClientType> {
   const redisUrl = process.env.REDIS_URL;
@@ -30,9 +30,10 @@ async function createRedisClient(): Promise<RedisClientType> {
 
 /**
  * 取得整個專案共用的 Redis client，只能在伺服器端使用
- * 第一次呼叫時才建立連線；連線失敗會清掉快取，下一次呼叫重新嘗試，不會一直拿到同一個失敗結果
+ * 第一次呼叫時才建立連線；建立失敗（例如未設定 REDIS_URL）會清掉快取，下一次呼叫重新嘗試，不會一直拿到同一個失敗結果
+ * Redis 連不上時會一直等待，需要時間上限的呼叫端要自己處理（見 attempt-limiter.ts）
  * @returns 已連線的 Redis client
- * @throws 未設定 REDIS_URL 或連線失敗時拋出錯誤
+ * @throws 未設定 REDIS_URL 或網址格式不正確時拋出錯誤
  */
 export function getRedisClient(): Promise<RedisClientType> {
   if (!globalForRedis.redisClientPromise) {

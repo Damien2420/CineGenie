@@ -28,7 +28,7 @@ const REJECTED_ATTEMPT_MESSAGES = {
  * 從表單取出文字欄位
  * @param formData 表單送出的資料
  * @param fieldName 欄位名稱
- * @returns 欄位內容；沒有這個欄位或內容是檔案時回傳空字串，讓後續驗證顯示「請輸入」
+ * @returns 欄位內容；沒有這個欄位或內容是檔案時回傳空字串，讓後續驗證顯示該欄位的錯誤
  */
 function getTextField(formData: FormData, fieldName: string): string {
   const value = formData.get(fieldName);

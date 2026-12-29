@@ -1,9 +1,9 @@
-// 一定要放第一行：seed 用 tsx 在 Next.js 外部執行，沒有人幫忙讀 .env，
+// 一定要放第一行：直接用 tsx 執行這個檔案時，沒有人幫忙讀 .env，
 // 且必須在載入 prisma client（會讀 DATABASE_URL）之前完成
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 
-/** 開發用測試使用者，接上登入之前所有功能都以這位使用者開發 */
+/** 開發用測試使用者；seed 不設定密碼，新建立時不能用帳密登入 */
 const DEV_USER = {
   name: "開發測試使用者",
   email: "dev@cinegenie.test",

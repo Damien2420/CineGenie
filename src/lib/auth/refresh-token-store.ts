@@ -19,9 +19,9 @@ const redisKeys = {
   refresh: (tokenHash: string) => `refresh:${tokenHash}`,
   /** 已輪替的舊 token → 換到的新 token（只保留寬限期） */
   rotated: (tokenHash: string) => `rotated:${tokenHash}`,
-  /** 已輪替的舊 token → userId（保留到原本的效期結束，用來偵測重用） */
+  /** 已輪替的舊 token → userId（從輪替時起保留 30 天，一定涵蓋舊 token 原本的效期，用來偵測重用） */
   revoked: (tokenHash: string) => `revoked:${tokenHash}`,
-  /** 使用者目前所有有效 token 的雜湊集合，全部撤銷時用 */
+  /** 使用者的 token 雜湊集合，全部撤銷時用；自然過期的 token 不會從集合移除，不能拿來計算登入裝置數 */
   userTokens: (userId: string) => `user-refresh:${userId}`,
 };
 
@@ -36,7 +36,7 @@ type RotatedRecord = { userId: string; refreshToken: string };
 
 /**
  * 計算 token 的 SHA-256 雜湊，Redis 只存雜湊不存原文
- * token 本身是 256 位元的隨機值
+ * token 本身是 256 位元的隨機值，無法用猜的，所以用快速的 SHA-256 就夠，不需要像密碼一樣用 scrypt
  * @param token refresh token 原文
  * @returns 十六進位雜湊字串
  */
@@ -66,7 +66,7 @@ export async function issueRefreshToken(userId: string): Promise<string> {
     .multi()
     .set(redisKeys.refresh(tokenHash), userId, { expiration: { type: "EX", value: REFRESH_TOKEN_TTL_SECONDS } })
     .sAdd(redisKeys.userTokens(userId), tokenHash)
-    // 集合的效期跟著最新的 token 延長，使用者 30 天沒登入就整個自動消失
+    // 集合的效期跟著最新的 token 延長，使用者 30 天沒有登入或換發，就整個自動消失
     .expire(redisKeys.userTokens(userId), REFRESH_TOKEN_TTL_SECONDS)
     .exec();
 
@@ -145,7 +145,8 @@ export async function revokeRefreshToken(refreshToken: string): Promise<void> {
 }
 
 /**
- * 撤銷使用者所有 refresh token（偵測到重用、改密碼、刪除帳號時使用），等於所有裝置登出
+ * 撤銷使用者所有 refresh token，等於所有裝置登出
+ * 目前在偵測到重用時使用，之後實作改密碼、刪除帳號時也要呼叫
  * access token 無法撤銷，最多還能用到它的 15 分鐘效期結束
  * @param userId 使用者 id
  */

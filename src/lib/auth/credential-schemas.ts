@@ -5,10 +5,8 @@ const NAME_MAX_LENGTH = 50;
 /** Email 規範允許的最大長度 */
 const EMAIL_MAX_LENGTH = 254;
 
-/** 密碼長度底限 */
 const PASSWORD_MIN_LENGTH = 8;
 
-/** 密碼長度上限 */
 const PASSWORD_MAX_LENGTH = 128;
 
 /**
@@ -55,7 +53,7 @@ export const registerSchema = z.object({
 });
 
 /**
- * 登入表單的驗證規則，密碼只檢查有沒有填入
+ * 登入表單的驗證規則；密碼只要求有填，不檢查最短長度（以後調高下限時，舊密碼仍能登入），其餘規則與註冊共用
  */
 export const loginSchema = z.object({
   email: emailSchema,

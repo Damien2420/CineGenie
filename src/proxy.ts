@@ -53,6 +53,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // 靜態檔案與圖片不需要登入狀態，排除後才不會每張圖都執行一次
+  // 排除 Next.js 產生的靜態檔案、最佳化後的圖片與 favicon，它們不需要登入狀態；
+  // public/ 裡的檔案沒有排除，仍會執行
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
