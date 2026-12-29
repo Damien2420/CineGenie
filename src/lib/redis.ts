@@ -1,0 +1,45 @@
+import { createClient, type RedisClientType } from "redis";
+
+// 與 prisma.ts 相同：開發模式熱重載會重新執行模組，把連線存在 globalThis 才能重複使用。
+// 這裡存的是 Promise 而不是 client：connect() 是非同步的，同時有多個請求進來時，
+// 大家等同一個 Promise，才不會各自建立一條連線
+const globalForRedis = globalThis as unknown as {
+  redisClientPromise: Promise<RedisClientType> | undefined;
+};
+
+/**
+ * 建立 Redis 連線並等待連上
+ * @returns 已連線的 Redis client
+ * @throws 未設定 REDIS_URL，或第一次連線失敗時拋出錯誤
+ */
+async function createRedisClient(): Promise<RedisClientType> {
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) {
+    throw new Error("缺少環境變數 REDIS_URL，請參考 .env.example 建立 .env");
+  }
+
+  const client: RedisClientType = createClient({ url: redisUrl });
+  // 一定要監聽 error：沒有監聽時，連線中斷會變成未處理的錯誤，讓整個 Node 行程結束；
+  // 有監聽時只會記錄下來，client 會自動重新連線
+  client.on("error", (error) => {
+    console.error("Redis 連線錯誤", error);
+  });
+  await client.connect();
+  return client;
+}
+
+/**
+ * 取得整個專案共用的 Redis client，只能在伺服器端使用
+ * 第一次呼叫時才建立連線；連線失敗會清掉快取，下一次呼叫重新嘗試，不會一直拿到同一個失敗結果
+ * @returns 已連線的 Redis client
+ * @throws 未設定 REDIS_URL 或連線失敗時拋出錯誤
+ */
+export function getRedisClient(): Promise<RedisClientType> {
+  if (!globalForRedis.redisClientPromise) {
+    globalForRedis.redisClientPromise = createRedisClient().catch((error: unknown) => {
+      globalForRedis.redisClientPromise = undefined;
+      throw error;
+    });
+  }
+  return globalForRedis.redisClientPromise;
+}
