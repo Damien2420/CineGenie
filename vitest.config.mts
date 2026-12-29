@@ -6,7 +6,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
-    // 目前只測純函式，不需要瀏覽器 DOM；之後測 React 元件再改用 jsdom
+    // 目前只測伺服器端程式碼，不需要瀏覽器 DOM；之後測 React 元件再改用 jsdom
     environment: "node",
     // 測試檔與被測檔放在一起，例如 src/lib/rating.ts 與 src/lib/rating.test.ts
     include: ["src/**/*.test.ts"],

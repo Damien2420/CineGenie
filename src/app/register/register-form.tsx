@@ -5,7 +5,7 @@ import { TextField } from "@/components/text-field";
 import { register } from "@/lib/auth/actions";
 
 /**
- * 註冊表單：送出後由 register 驗證並建立帳號，失敗時在各欄位下方顯示錯誤
+ * 註冊表單：送出後由 register 驗證並建立帳號，失敗時在各欄位下方或表單上方顯示錯誤
  * @returns 名稱、Email、密碼三個欄位與送出按鈕
  */
 export function RegisterForm() {
@@ -13,6 +13,11 @@ export function RegisterForm() {
 
   return (
     <form action={formAction} className="mt-6 flex flex-col gap-4">
+      {state?.formError && (
+        <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {state.formError}
+        </p>
+      )}
       <TextField
         label="名稱"
         name="name"

@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { login, logout, register } from "./actions";
+import { clearLoginAttempts, recordLoginAttempt, recordRegistrationAttempt } from "./attempt-limiter";
 import { registerUser, verifyCredentials } from "./credentials";
 import { endSession, startSession } from "./session";
 
+vi.mock("@/lib/client-ip", () => ({ getClientIp: async () => "203.0.113.10" }));
+vi.mock("./attempt-limiter", () => ({
+  clearLoginAttempts: vi.fn(),
+  recordLoginAttempt: vi.fn(),
+  recordRegistrationAttempt: vi.fn(),
+}));
 vi.mock("./credentials", () => ({ registerUser: vi.fn(), verifyCredentials: vi.fn() }));
 vi.mock("./session", () => ({ startSession: vi.fn(), endSession: vi.fn() }));
 // 真正的 redirect 會拋出錯誤來中斷執行，假的也照做，並把網址放進訊息方便檢查
@@ -29,7 +36,15 @@ function buildFormData(fields: Record<string, string>): FormData {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(recordLoginAttempt).mockResolvedValue("allowed");
+  vi.mocked(recordRegistrationAttempt).mockResolvedValue("allowed");
 });
+
+/** 不能繼續處理的兩種情況與對應的訊息，註冊和登入共用 */
+const rejectedAttemptCases = [
+  { attemptResult: "limited", expectedMessage: "嘗試次數過多，請 15 分鐘後再試" },
+  { attemptResult: "unavailable", expectedMessage: "系統暫時無法處理，請稍後再試" },
+] as const;
 
 describe("register", () => {
   const VALID_FIELDS = { name: "小明", email: "dev@example.com", password: "password123" };
@@ -66,6 +81,19 @@ describe("register", () => {
     expect(state?.fieldErrors).toEqual({ email: ["這個 Email 已被註冊"] });
     expect(startSession).not.toHaveBeenCalled();
   });
+
+  it.each(rejectedAttemptCases)(
+    "次數檢查結果是 $attemptResult 時顯示訊息，而且不建立帳號",
+    async ({ attemptResult, expectedMessage }) => {
+      vi.mocked(recordRegistrationAttempt).mockResolvedValue(attemptResult);
+
+      await expect(register(null, buildFormData(VALID_FIELDS))).resolves.toEqual({
+        values: { name: "小明", email: "dev@example.com" },
+        formError: expectedMessage,
+      });
+      expect(registerUser).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("login", () => {
@@ -93,6 +121,35 @@ describe("login", () => {
 
     expect(state?.fieldErrors).toEqual({ password: ["請輸入密碼"] });
     expect(verifyCredentials).not.toHaveBeenCalled();
+  });
+
+  it.each(rejectedAttemptCases)(
+    "次數檢查結果是 $attemptResult 時顯示訊息，而且不檢查密碼",
+    async ({ attemptResult, expectedMessage }) => {
+      vi.mocked(recordLoginAttempt).mockResolvedValue(attemptResult);
+
+      await expect(login(null, buildFormData(VALID_FIELDS))).resolves.toEqual({
+        values: { email: "dev@example.com" },
+        formError: expectedMessage,
+      });
+      expect(verifyCredentials).not.toHaveBeenCalled();
+    },
+  );
+
+  it("用整理過的 Email 計數，改大小寫或加空白不能繞過", async () => {
+    await login(null, buildFormData({ ...VALID_FIELDS, email: " Dev@Example.com " }));
+
+    expect(recordLoginAttempt).toHaveBeenCalledWith("dev@example.com", "203.0.113.10");
+  });
+
+  it("只有登入成功才清除次數", async () => {
+    vi.mocked(verifyCredentials).mockResolvedValueOnce(null).mockResolvedValueOnce(USER_ID);
+
+    await login(null, buildFormData(VALID_FIELDS));
+    expect(clearLoginAttempts).not.toHaveBeenCalled();
+
+    await expect(login(null, buildFormData(VALID_FIELDS))).rejects.toThrow("轉址到 /search");
+    expect(clearLoginAttempts).toHaveBeenCalledWith("dev@example.com");
   });
 });
 

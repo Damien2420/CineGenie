@@ -3,10 +3,8 @@ import { cache } from "react";
 import { ACCESS_TOKEN_TTL_SECONDS, signAccessToken, verifyAccessToken } from "./access-token";
 import { REFRESH_TOKEN_TTL_SECONDS, issueRefreshToken, revokeRefreshToken } from "./refresh-token-store";
 
-/** 存放 access token 的 cookie 名稱 */
 export const ACCESS_TOKEN_COOKIE = "access_token";
 
-/** 存放 refresh token 的 cookie 名稱 */
 export const REFRESH_TOKEN_COOKIE = "refresh_token";
 
 /**
@@ -48,7 +46,12 @@ export async function endSession(): Promise<void> {
   const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value;
 
   if (refreshToken) {
-    await revokeRefreshToken(refreshToken);
+    try {
+      await revokeRefreshToken(refreshToken);
+    } catch (error) {
+      // Redis 故障也要繼續刪 cookie，這個瀏覽器才會登出；代價是這個 token 在 Redis 裡會留到過期（最多 30 天）
+      console.error("登出時無法撤銷 refresh token", error);
+    }
   }
   cookieStore.delete(ACCESS_TOKEN_COOKIE);
   cookieStore.delete(REFRESH_TOKEN_COOKIE);
