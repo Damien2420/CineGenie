@@ -1,5 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
 import { getRedisClient } from "@/lib/redis";
+import { generateToken, hashToken } from "./random-token";
 
 /** refresh token 有效秒數（30 天）；設定 cookie 的 maxAge 時也要用同一個值 */
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -9,9 +9,6 @@ export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
  * 回傳同一顆新 token，而不是當成被盜用
  */
 const ROTATION_GRACE_SECONDS = 30;
-
-/** token 隨機位元組長度：32 位元組 = 256 位元 */
-const TOKEN_LENGTH_BYTES = 32;
 
 /** Redis key 命名集中在這裡，避免各處手寫字串打錯 */
 const redisKeys = {
@@ -33,25 +30,6 @@ export type RotationResult =
 
 /** 寬限期內記錄的換發結果 */
 type RotatedRecord = { userId: string; refreshToken: string };
-
-/**
- * 計算 token 的 SHA-256 雜湊，Redis 只存雜湊不存原文
- * token 本身是 256 位元的隨機值，無法用猜的，所以用快速的 SHA-256 就夠，不需要像密碼一樣用 scrypt
- * @param token refresh token 原文
- * @returns 十六進位雜湊字串
- */
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
-
-/**
- * 產生一顆新的 refresh token 與它的雜湊
- * @returns token 原文（交給瀏覽器）與雜湊（存進 Redis）
- */
-function generateToken(): { token: string; tokenHash: string } {
-  const token = randomBytes(TOKEN_LENGTH_BYTES).toString("base64url");
-  return { token, tokenHash: hashToken(token) };
-}
 
 /**
  * 登入成功時簽發 refresh token
