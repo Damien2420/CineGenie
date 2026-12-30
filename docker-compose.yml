@@ -1,4 +1,4 @@
-# CineGenie 本機開發用的服務：PostgreSQL（主要資料）、Redis（refresh token 與嘗試次數）
+# CineGenie 本機開發用的服務：PostgreSQL（主要資料）、Redis（refresh token 與嘗試次數）、Mailpit（攔截寄出的信）
 name: cinegenie
 
 services:
@@ -46,6 +46,17 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+
+  mailpit:
+    # 開發用的假信箱：收下所有寄出的信但不會真的寄給收件人，開 http://localhost:8025 查看
+    # 信只存在容器裡，重新建立容器就會消失，所以不需要 volume；健康檢查由映像檔內建
+    image: axllent/mailpit:v1.35
+    container_name: cinegenie-mailpit
+    restart: unless-stopped
+    ports:
+      # 只開放本機連線，同一個網路的其他人看不到信件內容
+      - "127.0.0.1:1025:1025" # SMTP：程式把信寄到這裡
+      - "127.0.0.1:8025:8025" # 查看信件的網頁
 
 volumes:
   # 具名 volume：容器刪除後資料仍保留；docker compose down -v 才會連資料一起刪掉

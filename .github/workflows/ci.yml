@@ -21,7 +21,7 @@ jobs:
     name: Lint, type check, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # 整合測試用的 Redis：GitHub 在工作開始前啟動容器，對應到 runner 的 localhost:6379
+    # 整合測試用的服務：GitHub 在工作開始前啟動容器，對應到 runner 的 localhost
     services:
       redis:
         image: redis:8-alpine
@@ -33,6 +33,12 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # 整合測試用的假信箱；健康檢查由映像檔內建，GitHub 會等它通過
+      mailpit:
+        image: axllent/mailpit:v1.35
+        ports:
+          - 1025:1025
+          - 8025:8025
     steps:
       - name: 取出程式碼
         uses: actions/checkout@v7
