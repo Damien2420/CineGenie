@@ -34,7 +34,7 @@ Windows PowerShell 使用 `Copy-Item .env.example .env`。
 
 | 變數 | 要做什麼 |
 |------|----------|
-| `DATABASE_URL`、`REDIS_URL`、`SMTP_URL`、`MAIL_FROM` | 範本裡的值已對應 `docker-compose.yml`，不用修改 |
+| `DATABASE_URL`、`REDIS_URL`、`APP_URL`、`SMTP_URL`、`MAIL_FROM` | 範本裡的值已對應本機開發環境，不用修改 |
 | `JWT_SECRET` | 登入用的密鑰，用下面的指令產生後填入 |
 | `TMDB_API_READ_ACCESS_TOKEN` | 搜尋電影用，到 TMDB 帳號設定頁取得 API Read Access Token 後填入 |
 
