@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { searchMovies } from "./tmdb";
+import { getPosterUrl, searchMovies } from "./tmdb";
 
 describe("searchMovies", () => {
   afterEach(() => {
@@ -91,6 +91,16 @@ describe("searchMovies", () => {
     expect(url.searchParams.get("query")).toBe("Tom & Jerry");
     expect(url.searchParams.get("language")).toBe("zh-TW");
     expect(url.searchParams.get("include_adult")).toBe("false");
+  });
+});
+
+describe("getPosterUrl", () => {
+  it("有海報路徑時組成 TMDB 圖片 CDN 的完整網址", () => {
+    expect(getPosterUrl("/qIVSUzgVfg1citQeZdBDGKTinUb.jpg")).toBe("https://image.tmdb.org/t/p/w185/qIVSUzgVfg1citQeZdBDGKTinUb.jpg");
+  });
+
+  it("海報路徑是 null 時回傳 null", () => {
+    expect(getPosterUrl(null)).toBeNull();
   });
 });
 
