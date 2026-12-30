@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { login, logout, register } from "./actions";
+import { confirmEmail, login, logout, register } from "./actions";
 import { clearLoginAttempts, recordLoginAttempt, recordRegistrationAttempt } from "./attempt-limiter";
 import { registerUser, verifyCredentials } from "./credentials";
+import { sendVerificationEmail, verifyEmail } from "./email-verification";
 import { endSession, startSession } from "./session";
 
 vi.mock("@/lib/client-ip", () => ({ getClientIp: async () => "203.0.113.10" }));
@@ -11,6 +12,7 @@ vi.mock("./attempt-limiter", () => ({
   recordRegistrationAttempt: vi.fn(),
 }));
 vi.mock("./credentials", () => ({ registerUser: vi.fn(), verifyCredentials: vi.fn() }));
+vi.mock("./email-verification", () => ({ sendVerificationEmail: vi.fn(), verifyEmail: vi.fn() }));
 vi.mock("./session", () => ({ startSession: vi.fn(), endSession: vi.fn() }));
 // 真正的 redirect 會拋出錯誤來中斷執行，假的也照做，並把網址放進訊息方便檢查
 vi.mock("next/navigation", () => ({
@@ -49,11 +51,21 @@ const rejectedAttemptCases = [
 describe("register", () => {
   const VALID_FIELDS = { name: "小明", email: "dev@example.com", password: "password123" };
 
-  it("成功時登入並前往搜尋頁", async () => {
+  it("成功時寄出驗證信、登入並前往搜尋頁", async () => {
     vi.mocked(registerUser).mockResolvedValueOnce({ status: "created", userId: USER_ID });
 
     await expect(register(null, buildFormData(VALID_FIELDS))).rejects.toThrow("轉址到 /search");
     expect(registerUser).toHaveBeenCalledWith(VALID_FIELDS);
+    expect(sendVerificationEmail).toHaveBeenCalledWith(USER_ID, "dev@example.com");
+    expect(startSession).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it("驗證信寄不出去時，仍然完成註冊", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(registerUser).mockResolvedValueOnce({ status: "created", userId: USER_ID });
+    vi.mocked(sendVerificationEmail).mockRejectedValueOnce(new Error("寄信伺服器故障"));
+
+    await expect(register(null, buildFormData(VALID_FIELDS))).rejects.toThrow("轉址到 /search");
     expect(startSession).toHaveBeenCalledWith(USER_ID);
   });
 
@@ -79,6 +91,7 @@ describe("register", () => {
     const state = await register(null, buildFormData(VALID_FIELDS));
 
     expect(state?.fieldErrors).toEqual({ email: ["這個 Email 已被註冊"] });
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
     expect(startSession).not.toHaveBeenCalled();
   });
 
@@ -150,6 +163,25 @@ describe("login", () => {
 
     await expect(login(null, buildFormData(VALID_FIELDS))).rejects.toThrow("轉址到 /search");
     expect(clearLoginAttempts).toHaveBeenCalledWith("dev@example.com");
+  });
+});
+
+describe("confirmEmail", () => {
+  it.each([
+    { isValid: true, expectedState: "verified" },
+    { isValid: false, expectedState: "invalid" },
+  ])("驗證結果是 $isValid 時回傳 $expectedState", async ({ isValid, expectedState }) => {
+    vi.mocked(verifyEmail).mockResolvedValueOnce(isValid);
+
+    await expect(confirmEmail(null, buildFormData({ token: "some-token" }))).resolves.toBe(expectedState);
+    expect(verifyEmail).toHaveBeenCalledWith("some-token");
+  });
+
+  it("Redis 或資料庫故障時回傳 unavailable，不讓頁面出錯", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(verifyEmail).mockRejectedValueOnce(new Error("連線失敗"));
+
+    await expect(confirmEmail(null, buildFormData({ token: "some-token" }))).resolves.toBe("unavailable");
   });
 });
 

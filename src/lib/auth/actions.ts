@@ -6,6 +6,7 @@ import { getClientIp } from "@/lib/client-ip";
 import { clearLoginAttempts, recordLoginAttempt, recordRegistrationAttempt } from "./attempt-limiter";
 import { loginSchema, registerSchema } from "./credential-schemas";
 import { registerUser, verifyCredentials } from "./credentials";
+import { sendVerificationEmail, verifyEmail } from "./email-verification";
 import { endSession, startSession } from "./session";
 
 /** 註冊與登入表單的狀態；還沒送出過時是 null */
@@ -17,6 +18,14 @@ export type AuthFormState = {
   /** 不屬於單一欄位的錯誤訊息 */
   formError?: string;
 } | null;
+
+/**
+ * 確認信箱的結果；還沒按下按鈕時是 null
+ * - verified：驗證成功
+ * - invalid：連結過期、已經用過或不正確
+ * - unavailable：Redis 或資料庫故障
+ */
+export type ConfirmEmailState = "verified" | "invalid" | "unavailable" | null;
 
 /** 次數檢查沒通過時顯示的訊息 */
 const REJECTED_ATTEMPT_MESSAGES = {
@@ -36,7 +45,7 @@ function getTextField(formData: FormData, fieldName: string): string {
 }
 
 /**
- * 註冊：驗證輸入、建立帳號，成功後直接登入並前往搜尋頁
+ * 註冊：驗證輸入、建立帳號、寄出驗證信，成功後直接登入並前往搜尋頁
  * @param previousState 上一次的表單狀態，useActionState 規定要接收，這裡用不到
  * @param formData 表單送出的 name、email、password
  * @returns 失敗時回傳要顯示的錯誤；成功時會轉址，不會回傳
@@ -57,6 +66,13 @@ export async function register(previousState: AuthFormState, formData: FormData)
   const result = await registerUser(validation.data);
   if (result.status === "email-taken") {
     return { values, fieldErrors: { email: ["這個 Email 已被註冊"] } };
+  }
+
+  try {
+    await sendVerificationEmail(result.userId, validation.data.email);
+  } catch (error) {
+    // 帳號已經建立，寄信失敗仍算註冊成功；回傳失敗的話，使用者再註冊一次只會看到「Email 已被註冊」
+    console.error("無法寄出驗證信", error);
   }
 
   await startSession(result.userId);
@@ -93,6 +109,24 @@ export async function login(previousState: AuthFormState, formData: FormData): P
   await clearLoginAttempts(email);
   await startSession(userId);
   redirect("/search");
+}
+
+/**
+ * 確認信箱：使用者在驗證連結的頁面按下按鈕時執行
+ * @param previousState 上一次的結果，useActionState 規定要接收，這裡用不到
+ * @param formData 表單送出的 token
+ * @returns 確認結果，見 ConfirmEmailState
+ */
+export async function confirmEmail(
+  previousState: ConfirmEmailState,
+  formData: FormData,
+): Promise<ConfirmEmailState> {
+  try {
+    return (await verifyEmail(getTextField(formData, "token"))) ? "verified" : "invalid";
+  } catch (error) {
+    console.error("無法確認信箱", error);
+    return "unavailable";
+  }
 }
 
 /** 登出：結束登入狀態並前往登入頁 */
